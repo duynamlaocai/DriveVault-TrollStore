@@ -153,6 +153,44 @@ final class AccountStore: ObservableObject {
         persist()
     }
 
+    func addWebSessionAccount(
+        email: String,
+        displayName: String,
+        label: String,
+        colorHex: String,
+        cookies: [CodableCookie]
+    ) {
+        let cleanEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = displayName.isEmpty ? (cleanEmail.isEmpty ? "Google Account" : cleanEmail) : displayName
+
+        if !cleanEmail.isEmpty,
+           let idx = accounts.firstIndex(where: { $0.email.lowercased() == cleanEmail.lowercased() }) {
+            accounts[idx].webCookies = cookies
+            accounts[idx].lastSyncedAt = Date()
+            if !label.isEmpty { accounts[idx].label = label }
+            selectAccount(accounts[idx])
+        } else {
+            let newAccount = DriveAccount(
+                email: cleanEmail.isEmpty ? "google-web-\(accounts.count + 1)@gmail.com" : cleanEmail,
+                displayName: name,
+                label: label.isEmpty ? "Web Login" : label,
+                accessToken: "",
+                refreshToken: nil,
+                expiresAt: nil,
+                clientId: nil,
+                storageUsed: nil,
+                storageLimit: nil,
+                notes: "Đăng nhập trực tiếp qua Google Web",
+                colorHex: colorHex,
+                webCookies: cookies,
+                lastSyncedAt: Date()
+            )
+            accounts.append(newAccount)
+            selectAccount(newAccount)
+        }
+        persist()
+    }
+
     func updateAccount(_ updated: DriveAccount) {
         guard let idx = accounts.firstIndex(where: { $0.id == updated.id }) else { return }
         accounts[idx] = updated
