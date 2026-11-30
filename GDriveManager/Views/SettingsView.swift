@@ -43,7 +43,7 @@ struct SettingsView: View {
                 }
 
                 Section("Thông tin thiết bị") {
-                    LabeledContent("Ứng dụng", value: "DriveVault v1.0.0")
+                    LabeledContent("Ứng dụng", value: "DriveVault v\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0")")
                     LabeledContent("Hệ điều hành", value: "iOS \(UIDevice.current.systemVersion)")
                     LabeledContent("Phân phối", value: "TrollStore IPA (arm64)")
                 }
