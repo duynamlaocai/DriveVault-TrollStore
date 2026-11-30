@@ -38,6 +38,15 @@ struct AccountsView: View {
                         .padding(.vertical, 24)
                     }
                 } else {
+                    Section {
+                        Button {
+                            showGoogleWebLogin = true
+                        } label: {
+                            Label("Đăng nhập thêm tài khoản Google", systemImage: "g.circle.fill")
+                                .font(.subheadline.weight(.semibold))
+                        }
+                    }
+
                     Section("Danh sách tài khoản (\(store.accounts.count))") {
                         ForEach(store.accounts) { account in
                             AccountRowView(
