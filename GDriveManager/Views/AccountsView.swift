@@ -3,6 +3,7 @@ import SwiftUI
 struct AccountsView: View {
     @EnvironmentObject var store: AccountStore
     @State private var showAddSheet = false
+    @State private var showGoogleWebLogin = false
     @State private var editingAccount: DriveAccount?
 
     var body: some View {
@@ -10,24 +11,31 @@ struct AccountsView: View {
             List {
                 if store.accounts.isEmpty {
                     Section {
-                        VStack(spacing: 12) {
-                            Image(systemName: "externaldrive.badge.person.crop")
-                                .font(.system(size: 46))
-                                .foregroundStyle(.blue)
-                            Text("Chưa có tài khoản Google Drive")
+                        VStack(spacing: 14) {
+                            DriveVaultLogoView(size: 72)
+                            Text("DriveVault — Quản lý Google Drive")
                                 .font(.headline)
-                            Text("Nhấn + để đăng nhập bằng Google OAuth hoặc thêm Token thủ công.")
+                            Text("Đăng nhập nhiều tài khoản Google Drive tách biệt, an toàn trong Keychain.")
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                                 .multilineTextAlignment(.center)
-                            Button("Thêm tài khoản ngay") {
-                                showAddSheet = true
+
+                            Button {
+                                showGoogleWebLogin = true
+                            } label: {
+                                Label("Đăng nhập bằng Google", systemImage: "g.circle.fill")
+                                    .frame(maxWidth: .infinity)
                             }
                             .buttonStyle(.borderedProminent)
                             .padding(.top, 4)
+
+                            Button("Thêm bằng OAuth / Token thủ công") {
+                                showAddSheet = true
+                            }
+                            .font(.footnote)
                         }
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 28)
+                        .padding(.vertical, 24)
                     }
                 } else {
                     Section("Danh sách tài khoản (\(store.accounts.count))") {
@@ -78,6 +86,9 @@ struct AccountsView: View {
             }
             .sheet(isPresented: $showAddSheet) {
                 AddAccountView()
+            }
+            .sheet(isPresented: $showGoogleWebLogin) {
+                GoogleWebLoginView(label: "Google", colorHex: "3B82F6")
             }
             .sheet(item: $editingAccount) { acc in
                 EditAccountView(account: acc)
@@ -169,7 +180,11 @@ struct AccountRowView: View {
 
     @ViewBuilder
     private var tokenBadge: some View {
-        if !account.hasOAuthToken {
+        if !account.hasOAuthToken && account.hasWebSession {
+            Label("Web Session", systemImage: "globe.badge.chevron.backward")
+                .font(.caption2)
+                .foregroundStyle(.blue)
+        } else if !account.hasOAuthToken {
             Label("Chưa có Token", systemImage: "exclamationmark.triangle")
                 .font(.caption2)
                 .foregroundStyle(.orange)
@@ -190,6 +205,7 @@ struct AddAccountView: View {
     @Environment(\.dismiss) var dismiss
 
     @State private var mode = 0
+    @State private var showWebLogin = false
     @State private var clientId = ""
     @State private var label = "Cá nhân"
     @State private var colorHex = "3B82F6"
@@ -206,8 +222,9 @@ struct AddAccountView: View {
         NavigationStack {
             Form {
                 Picker("Phương thức", selection: $mode) {
-                    Text("Google OAuth").tag(0)
-                    Text("Nhập Token / Thủ công").tag(1)
+                    Text("Google Login").tag(0)
+                    Text("OAuth API").tag(1)
+                    Text("Token").tag(2)
                 }
                 .pickerStyle(.segmented)
                 .listRowBackground(Color.clear)
@@ -234,6 +251,22 @@ struct AddAccountView: View {
                 }
 
                 if mode == 0 {
+                    Section("Đăng nhập trực tiếp bằng Google") {
+                        Text("Không cần cấu hình Client ID. Phiên đăng nhập tách biệt hoàn toàn và tự động lưu cookie vào Keychain để chuyển nhanh trên tab Web Drive.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Button {
+                            showWebLogin = true
+                        } label: {
+                            HStack {
+                                Spacer()
+                                Label("Đăng nhập bằng Google", systemImage: "g.circle.fill")
+                                    .font(.headline)
+                                Spacer()
+                            }
+                        }
+                    }
+                } else if mode == 1 {
                     Section("Google OAuth 2.0 (PKCE)") {
                         TextField("iOS OAuth Client ID", text: $clientId)
                             .textInputAutocapitalization(.never)
@@ -309,6 +342,14 @@ struct AddAccountView: View {
             }
             .onAppear {
                 clientId = store.defaultClientId
+            }
+            .sheet(isPresented: $showWebLogin) {
+                GoogleWebLoginView(label: label, colorHex: colorHex)
+            }
+            .onChange(of: store.accounts.count) { _ in
+                if showWebLogin {
+                    dismiss()
+                }
             }
         }
     }
