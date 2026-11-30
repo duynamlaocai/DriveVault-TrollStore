@@ -110,9 +110,11 @@ private struct GoogleLoginWebViewRepresentable: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .default()
+        config.preferences.javaScriptCanOpenWindowsAutomatically = true
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.customUserAgent = WebSessionService.safariUserAgent
         webView.navigationDelegate = context.coordinator
+        webView.uiDelegate = context.coordinator
 
         if let url = URL(string: "https://accounts.google.com/ServiceLogin?continue=https://drive.google.com") {
             webView.load(URLRequest(url: url))
@@ -129,7 +131,7 @@ private struct GoogleLoginWebViewRepresentable: UIViewRepresentable {
         Coordinator(currentURLString: $currentURLString, onDriveReached: onDriveReached)
     }
 
-    final class Coordinator: NSObject, WKNavigationDelegate {
+    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         @Binding var currentURLString: String
         let onDriveReached: (String) -> Void
         private var didNotify = false
@@ -137,6 +139,13 @@ private struct GoogleLoginWebViewRepresentable: UIViewRepresentable {
         init(currentURLString: Binding<String>, onDriveReached: @escaping (String) -> Void) {
             self._currentURLString = currentURLString
             self.onDriveReached = onDriveReached
+        }
+
+        func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+            if navigationAction.targetFrame == nil {
+                webView.load(navigationAction.request)
+            }
+            return nil
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
