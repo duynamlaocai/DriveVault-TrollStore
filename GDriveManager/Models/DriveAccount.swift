@@ -1,5 +1,41 @@
 import Foundation
 
+struct CodableCookie: Codable, Equatable {
+    let name: String
+    let value: String
+    let domain: String
+    let path: String
+    let expiresDate: Date?
+    let isSecure: Bool
+    let isHTTPOnly: Bool
+
+    init?(httpCookie: HTTPCookie) {
+        self.name = httpCookie.name
+        self.value = httpCookie.value
+        self.domain = httpCookie.domain
+        self.path = httpCookie.path
+        self.expiresDate = httpCookie.expiresDate
+        self.isSecure = httpCookie.isSecure
+        self.isHTTPOnly = httpCookie.isHTTPOnly
+    }
+
+    func toHTTPCookie() -> HTTPCookie? {
+        var props: [HTTPCookiePropertyKey: Any] = [
+            .name: name,
+            .value: value,
+            .domain: domain,
+            .path: path
+        ]
+        if let expiresDate {
+            props[.expires] = expiresDate
+        }
+        if isSecure {
+            props[.secure] = "TRUE"
+        }
+        return HTTPCookie(properties: props)
+    }
+}
+
 struct DriveAccount: Identifiable, Codable, Equatable {
     var id: UUID = UUID()
     var email: String
@@ -13,6 +49,7 @@ struct DriveAccount: Identifiable, Codable, Equatable {
     var storageLimit: Int64?
     var notes: String
     var colorHex: String
+    var webCookies: [CodableCookie]?
     var createdAt: Date = Date()
     var lastSyncedAt: Date?
 
@@ -23,6 +60,10 @@ struct DriveAccount: Identifiable, Codable, Equatable {
 
     var hasOAuthToken: Bool {
         !accessToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    var hasWebSession: Bool {
+        !(webCookies?.isEmpty ?? true)
     }
 
     var storageSummary: String {
