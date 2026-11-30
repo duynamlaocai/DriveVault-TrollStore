@@ -5,6 +5,10 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+concurrency:
+  group: build-ipa
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
@@ -15,6 +19,11 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Bump App Version
+        run: |
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 1.0.${{ github.run_number }}" GDriveManager/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${{ github.run_number }}" GDriveManager/Info.plist
 
       - name: Install XcodeGen
         run: brew install xcodegen
@@ -33,7 +42,7 @@ jobs:
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_IDENTITY="" \
             DEVELOPMENT_TEAM="" \
             build
 
@@ -42,21 +51,21 @@ jobs:
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/GDriveManager.app Payload/
           codesign --force --sign - --entitlements GDriveManager/GDriveManager.entitlements Payload/GDriveManager.app
-          zip -qry DriveVault-TrollStore-iOS16.ipa Payload
-          ls -lh DriveVault-TrollStore-iOS16.ipa
+          zip -qry DriveVault-v1.0.${{ github.run_number }}-TrollStore-iOS16.ipa Payload
+          ls -lh DriveVault-v1.0.${{ github.run_number }}-TrollStore-iOS16.ipa
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: DriveVault-TrollStore-iOS16-IPA
-          path: DriveVault-TrollStore-iOS16.ipa
+          name: DriveVault-v1.0.${{ github.run_number }}-TrollStore-iOS16
+          path: DriveVault-v1.0.${{ github.run_number }}-TrollStore-iOS16.ipa
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
           name: DriveVault v1.0.${{ github.run_number }} (TrollStore iOS 16+)
-          files: DriveVault-TrollStore-iOS16.ipa
+          files: DriveVault-v1.0.${{ github.run_number }}-TrollStore-iOS16.ipa
           body: |
-            IPA build tự động cho iPhone chạy iOS 16.0+ (đã tối ưu cho iPhone 14 Pro Max iOS 16.1.1 + TrollStore).
-            Cài đặt trực tiếp file `DriveVault-TrollStore-iOS16.ipa` bằng TrollStore.
+            DriveVault v1.0.${{ github.run_number }} cho iPhone chạy iOS 16.0+ (iPhone 14 Pro Max iOS 16.1.1 + TrollStore).
+            Bao gồm AppIcon logo, đăng nhập Google trực tiếp & quản lý nhiều tài khoản Google Drive.
