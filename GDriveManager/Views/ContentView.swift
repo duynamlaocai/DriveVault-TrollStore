@@ -29,9 +29,7 @@ struct ContentView: View {
 
             if store.isLocked {
                 VStack(spacing: 16) {
-                    Image(systemName: "lock.shield.fill")
-                        .font(.system(size: 56))
-                        .foregroundStyle(.blue)
+                    DriveVaultLogoView(size: 76)
                     Text("DriveVault đã khoá")
                         .font(.title2.bold())
                     Button("Mở khoá bằng Face ID") {
