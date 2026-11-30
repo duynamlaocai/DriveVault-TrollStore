@@ -92,9 +92,11 @@ struct DriveWebViewRepresentable: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .default()
+        config.preferences.javaScriptCanOpenWindowsAutomatically = true
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.customUserAgent = WebSessionService.safariUserAgent
         webView.allowsBackForwardNavigationGestures = true
+        webView.uiDelegate = context.coordinator
         if let url = URL(string: "https://drive.google.com") {
             webView.load(URLRequest(url: url))
         }
@@ -117,10 +119,16 @@ struct DriveWebViewRepresentable: UIViewRepresentable {
         Coordinator(lastTrigger: reloadTrigger)
     }
 
-    final class Coordinator {
+    final class Coordinator: NSObject, WKUIDelegate {
         var lastTrigger: UUID
         init(lastTrigger: UUID) {
             self.lastTrigger = lastTrigger
+        }
+        func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+            if navigationAction.targetFrame == nil {
+                webView.load(navigationAction.request)
+            }
+            return nil
         }
     }
 }
