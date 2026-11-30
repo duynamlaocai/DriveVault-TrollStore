@@ -2,49 +2,84 @@ import SwiftUI
 import WebKit
 
 struct WebDriveView: View {
+    @EnvironmentObject var store: AccountStore
     @State private var reloadTrigger = UUID()
     @State private var resetAlert = false
     @State private var webViewRef: WKWebView?
+    @State private var isSwitchingSession = false
 
     var body: some View {
         NavigationStack {
-            DriveWebViewRepresentable(reloadTrigger: reloadTrigger, webViewRef: $webViewRef)
-                .ignoresSafeArea(edges: .bottom)
-                .navigationTitle("Web Drive")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItemGroup(placement: .topBarTrailing) {
-                        Button {
-                            webViewRef?.reload()
-                        } label: {
-                            Image(systemName: "arrow.clockwise")
-                        }
-                        Button {
-                            resetAlert = true
-                        } label: {
-                            Image(systemName: "person.2.gobackward")
-                        }
-                    }
-                }
-                .alert("Đổi tài khoản Web Drive?", isPresented: $resetAlert) {
-                    Button("Huỷ", role: .cancel) {}
-                    Button("Xoá phiên & Đăng nhập lại", role: .destructive) {
-                        clearWebSession()
-                    }
-                } message: {
-                    Text("Thao tác này sẽ xoá cookie trình duyệt trong app để bạn đăng nhập tài khoản Google khác.")
-                }
-        }
-    }
+            ZStack {
+                DriveWebViewRepresentable(reloadTrigger: reloadTrigger, webViewRef: $webViewRef)
+                    .ignoresSafeArea(edges: .bottom)
 
-    private func clearWebSession() {
-        let dataStore = WKWebsiteDataStore.default()
-        let types = WKWebsiteDataStore.allWebsiteDataTypes()
-        dataStore.fetchDataRecords(ofTypes: types) { records in
-            dataStore.removeData(ofTypes: types, for: records) {
-                DispatchQueue.main.async {
-                    reloadTrigger = UUID()
+                if isSwitchingSession {
+                    ProgressView("Đang chuyển phiên tài khoản...")
+                        .padding()
+                        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
                 }
+            }
+            .navigationTitle("Web Drive")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    if !store.accounts.isEmpty {
+                        Menu {
+                            ForEach(store.accounts) { acc in
+                                Button {
+                                    store.selectAccount(acc)
+                                } label: {
+                                    HStack {
+                                        Text(acc.displayName)
+                                        if acc.id == store.activeAccountId {
+                                            Image(systemName: "checkmark")
+                                        }
+                                    }
+                                }
+                            }
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: "person.circle.fill")
+                                Text(store.activeAccount?.displayName ?? "Chọn")
+                                    .lineLimit(1)
+                            }
+                        }
+                    }
+                }
+
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button {
+                        webViewRef?.reload()
+                    } label: {
+                        Image(systemName: "arrow.clockwise")
+                    }
+                    Button {
+                        resetAlert = true
+                    } label: {
+                        Image(systemName: "person.2.gobackward")
+                    }
+                }
+            }
+            .alert("Đổi tài khoản Web Drive?", isPresented: $resetAlert) {
+                Button("Huỷ", role: .cancel) {}
+                Button("Xoá phiên & Đăng nhập lại", role: .destructive) {
+                    Task {
+                        isSwitchingSession = true
+                        await WebSessionService.shared.clearAllWebCookies()
+                        reloadTrigger = UUID()
+                        isSwitchingSession = false
+                    }
+                }
+            } message: {
+                Text("Thao tác này sẽ xoá cookie trình duyệt trong app để bạn đăng nhập tài khoản Google khác.")
+            }
+            .task(id: store.activeAccountId) {
+                guard let account = store.activeAccount, account.hasWebSession else { return }
+                isSwitchingSession = true
+                await WebSessionService.shared.restoreCookies(account.webCookies)
+                reloadTrigger = UUID()
+                isSwitchingSession = false
             }
         }
     }
@@ -58,6 +93,7 @@ struct DriveWebViewRepresentable: UIViewRepresentable {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .default()
         let webView = WKWebView(frame: .zero, configuration: config)
+        webView.customUserAgent = WebSessionService.safariUserAgent
         webView.allowsBackForwardNavigationGestures = true
         if let url = URL(string: "https://drive.google.com") {
             webView.load(URLRequest(url: url))
